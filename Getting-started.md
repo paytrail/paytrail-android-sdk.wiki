@@ -138,7 +138,7 @@ val SAMPLE_MERCHANT_ACCOUNT = MerchantAccount(id = 375917, secret = "SAIPPUAKAUP
 
 Making payments with MSDK is easy. There are two approaches:
 
-#### ** Using MSDK PaytrailPayment View**
+#### **Using MSDK PaytrailPayment View**
 
 Utilize the `PaytrailPayment` view from our MSDK for a simplified payment process. From displaying available payment providers to processing the final payment, everything's handled:
 
@@ -183,7 +183,7 @@ fun createStaticPaymentRequest(): PaymentRequest {
 }
 
 ```
-#### ** Your personal implementation**
+#### **Your personal implementation**
 
 1. **Setup the API Client & Create a Payment Request**:
 ```kotlin
