@@ -134,129 +134,168 @@ val SAMPLE_MERCHANT_ACCOUNT = MerchantAccount(id = 375917, secret = "SAIPPUAKAUP
 ---
 ## Using MSDK
 
-### **Creating Payments**
+### **Creating Payment**
 
 Making payments with MSDK is easy. There are two approaches:
 
-#### **1. Using PaytrailPayment View**
+#### ** Using MSDK PaytrailPayment View**
 
 Utilize the `PaytrailPayment` view from our MSDK for a simplified payment process. From displaying available payment providers to processing the final payment, everything's handled:
 
 ```kotlin
-PaytrailPayment(    
-	modifier = Modifier .fillMaxSize() .padding(horizontal = 24.dp),
-	paymentRequest = paymentRequest,
-	onPaymentStateChanged = { 
-		when (it.state) {
-		 // Navigate to the last screen for success, failure, etc. 
-			PAYMENT_OK,PAYMENT_FAIL, PAYMENT_ERROR, PAYMENT_CANCELED -> { 	
-				navController.navigate("Your result screen")
-		} else -> { // Handle other payment progress states. } } }, 
-		merchantAccount = SAMPLE_MERCHANT_ACCOUNT) 
+PaytrailPayment(
+    modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
+    paymentRequest = paymentRequest,
+    onPaymentStateChanged = { state ->
+        when (state.state) {
+            // Navigate to the last screen for success, failure, etc.
+            PAYMENT_OK, PAYMENT_FAIL, PAYMENT_ERROR, PAYMENT_CANCELED -> {
+                navController.navigate("Your result screen")
+            }
+            else -> {
+                // Handle other payment progress states.
+            }
+        }
+    },
+    merchantAccount = SAMPLE_MERCHANT_ACCOUNT
+)
 ```
 **Example**: Creating a Static Payment Request
 
 ```kotlin
-fun cartAsPaymentRequest(): PaymentRequest {    
- val cart = shoppingCartState.value    
-return PaymentRequest( // Your payment request details... )} 
+/**
+ * Create a static payment request for demonstration purposes.
+ */
+fun createStaticPaymentRequest(): PaymentRequest {
+    return PaymentRequest(
+        stamp = "your_stamp_here",
+        reference = "your_reference_here",
+        amount = 10000L,  // Adjust the amount as needed
+        currency = Currency.EUR,  // Set the currency
+        language = Language.EN,  // Set the language
+        customer = Customer(
+            // Provide customer details
+        ),
+        redirectUrls = Callbacks(
+            // Provide redirect URL details
+        )
+    )
+}
+
 ```
-
-
-**For Your personal implementation**
+#### ** Your personal implementation**
 
 1. **Setup the API Client & Create a Payment Request**:
 ```kotlin
-  private val api by lazy {  
-       PaytrailApiClient(merchantAccount = SAMPLE_MERCHANT_ACCOUNT)    
- .createService(PaymentsApi::class.java)   }    
- val createPaymentResponse: LiveData<Response<PaymentRequestResponse>> = liveData { try { emit(api.createPayment(paymentRequest = "Your payment request")) } catch (e: Exception) { Log.i("PaymentViewModel", "Error loading payment providers", e) paymentError.postValue(e) } } 
- ```
+private val api by lazy {
+    PaytrailApiClient(merchantAccount = SAMPLE_MERCHANT_ACCOUNT)
+        .createService(PaymentsApi::class.java)
+}
 
+val createPaymentResponse: LiveData<Response<PaymentRequestResponse>> = liveData {
+    try {
+        emit(api.createPayment(paymentRequest = createStaticPaymentRequest()))
+    } catch (e: Exception) {
+        paymentError.postValue(e)
+    }
+}
+ ```
 2. **Render Payment Providers**:  
    The `createPaymentResponse` provides available payment methods. Payments are categorized (e.g., banks, mobile payments, cards). Display them using each method's name and SVG.
 
 3. **Handle User Selection**:  
    When a user selects a payment method, execute the payment in a webview:
 ``` kotlin
- val url = selectedPaymentMethod.paymentMethod.provider.url   val postParameters = selectedPaymentMethod.formParameters.joinToFormBodyString().toByteArray()    
- webview.postUrl(url, postParameters)    
+val url = selectedPaymentMethod.paymentMethod.provider.url
+val postParameters = selectedPaymentMethod.formParameters.joinToFormBodyString().toByteArray()
+webview.postUrl(url, postParameters) 
   ```
 
-For a comprehensive reference, check our MSDK's `PayWithPaymentMethod` [here](https://github.com/paytrail/paytrail-android-sdk/blob/main/payment-sdk/src/main/java/fi/paytrail/paymentsdk/PayWithPaymentMethod.kt) and `PaymentProviders` [here](https://github.com/paytrail/paytrail-android-sdk/blob/main/payment-sdk/src/main/java/fi/paytrail/paymentsdk/PaymentProviders.kt).
-
-### Card tokenization and add card
+### **Card tokenization and add card**
 1. **Add card form**:  
-Using Jetpack Composeenter code here you can easily call this view in your app by calling :
+Using Jetpack compose code here you can easily call this view in your app by calling :
 ```kotlin
- AddCardForm(        request = AddCardRequest(    
-            redirectUrls = Callbacks(    
-                success = "https://ecom.example.org/success",    
-      cancel = "https://ecom.example.org/cancel",    
-      ),    
-      ),    
-      onAddCardResult = {    
-      // Call state.redirectRequest.url if necessary.    
-     // // The WebView in SDK for adding card does not follow the final HTTP // redirect to AddCardRequest.redirectUrls.success/cancel URLs. If your // system depends on call to these URLs happening, application needs to // make this call. This can be done either by opening a WebView to the URL, // or using a HTTP client (e.g. OkHttp) to call the URL.    
-      coroutineScope.launch {    
-      if (it.result == AddCardResult.Result.SUCCESS) {    
-                    // Store the tokenization ID securely for later use. The tokenization ID    
-     // can be used for retrieving the actual payment token, and masked card // details.    
-      tokenizedCardsRepository.saveTokenizationId(it.redirect!!.tokenizationId!!)    
-                }    
-        
-                // Once tokenization result is available, remove the view from    
-     // composition / view tree.  navController.navigateUp()    
-            }    
-     },    
-      merchantAccount = SAMPLE_MERCHANT_ACCOUNT,    
-    )  
+AddCardForm(
+    request = AddCardRequest(
+        redirectUrls = Callbacks(
+            success = "https://ecom.example.org/success",
+            cancel = "https://ecom.example.org/cancel",
+        ),
+    ),
+    onAddCardResult = { result ->
+        // Call state.redirectRequest.url if necessary.
+        // The WebView in SDK for adding a card does not follow the final HTTP
+        // redirect to AddCardRequest.redirectUrls.success/cancel URLs. If your
+        // system depends on the call to these URLs happening, the application needs to
+        // make this call. This can be done either by opening a WebView to the URL,
+        // or using an HTTP client (e.g. OkHttp) to call the URL.
+        coroutineScope.launch {
+            if (result.result == AddCardResult.Result.SUCCESS) {
+                // Store the tokenization ID securely for later use. The tokenization ID
+                // can be used for retrieving the actual payment token and masked card
+                // details.
+                tokenizedCardsRepository.saveTokenizationId(result.redirect!!.tokenizationId!!)
+            }
+
+            // Once the tokenization result is available, remove the view from
+            // composition/view tree.
+            navController.navigateUp()
+        }
+    },
+    merchantAccount = SAMPLE_MERCHANT_ACCOUNT,
+)
+
 ```
-**For Your personal implementation**  You will have to create a webview with that load [add card form url](https://services.paytrail.com/tokenization/addcard-form), you will need to pass postParameters that you can get after creating `AddCardFormRequest`.
+**For Your personal implementation**
+You will have to create a WebView that load [add card form url](https://services.paytrail.com/tokenization/addcard-form), you will need to pass postParameters that you can get after creating `AddCardFormRequest`.
+
 ```kotlin
-val request  = AddCardRequest(    
-    redirectUrls = Callbacks(    
-        success = "https://ecom.example.org/success",    
-  cancel = "https://ecom.example.org/cancel",    
-  )  
-)  
- val addCardFormRequest =    AddCardFormRequest(    
-        checkoutAccount = "Your Merchant id ",    
-  checkoutMethod = "POST",    
-  checkoutAlgorithm = PaytrailHmacCalculator.ALGORITHM_SHA512,    
-  checkoutRedirectSuccessUrl = "request.redirectUrls.success,    
-  checkoutRedirectCancelUrl = request.redirectUrls.cancel,    
-  checkoutCallbackSuccessUrl = request.callbackUrls?.success,    
-  checkoutCallbackCancelUrl = request.callbackUrls?.cancel,    
-  language = request.language,    
-  checkoutNonce = UUID.randomUUID().toString(),    
-  checkoutTimestamp = DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(OffsetDateTime.now()),    
-  ).withSignature(account = merchantAccount)  
-  ```
+val request = AddCardRequest(
+    redirectUrls = Callbacks(
+        success = "https://ecom.example.org/success",
+        cancel = "https://ecom.example.org/cancel",
+    )
+)
+
+val addCardFormRequest = AddCardFormRequest(
+    checkoutAccount = "YOUR_MERCHANT_ID",
+    checkoutMethod = "POST",
+    checkoutAlgorithm = PaytrailHmacCalculator.ALGORITHM_SHA512,
+    checkoutRedirectSuccessUrl = request.redirectUrls.success,
+    checkoutRedirectCancelUrl = request.redirectUrls.cancel,
+    checkoutCallbackSuccessUrl = request.callbackUrls?.success,
+    checkoutCallbackCancelUrl = request.callbackUrls?.cancel,
+    language = request.language,
+    checkoutNonce = UUID.randomUUID().toString(),
+    checkoutTimestamp = DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(OffsetDateTime.now())
+).withSignature(account = merchantAccount)
+ ```
+
 Then
 
 ``` kotlin
- val url = "https://services.paytrail.com/tokenization/addcard-form"
- val postParameters = addCardFormRequest.asPostParams() 
-webview.postUrl(url, postParameters) 
- ```
+val url = "https://services.paytrail.com/tokenization/addcard-form"
+val postParameters = addCardFormRequest.asPostParams()
+webview.postUrl(url, postParameters)
+```
 
   2. **PayAndAddCard**:
 ```kotlin
-//You create a payment request  
-val paymentRequest = remember { shoppingCartRepository.cartAsPaymentRequest() }
-PayAndAddCard(    
-    modifier = Modifier.fillMaxSize(),    
-	paymentRequest = paymentRequest,    
-	onPaymentStateChanged = YOUR_CALL_BACK,    
-	merchantAccount = SAMPLE_MERCHANT_ACCOUNT, )  
+// You create a payment request
+val paymentRequest = createStaticPaymentRequest()
+PayAndAddCard(
+    modifier = Modifier.fillMaxSize(),
+    paymentRequest = paymentRequest,
+    onPaymentStateChanged = YOUR_CALL_BACK,
+    merchantAccount = SAMPLE_MERCHANT_ACCOUNT
+)
 ```
 **For custom implementation**
 - Create Payment requests as show in previous examples
 - Send request this api request
-    ```kotlin
+```kotlin
   val response = api.payAndAddCard(paymentRequest = paymentRequest)  
-    ```
+```
 - If the response is successful, get response.body().redirectUrl that you will pass to your webview
 - Note the token is **not** included in the redirect URL parameters, as we don't want the user to be able to see the token.
 
@@ -287,9 +326,8 @@ PayWithTokenizationId(
 - Request a usable token for payment with:
 
 ```kotlin
-val response = api.requestTokenForTokenizationId("Your saved tokenization ID")
+val response = api.requestTokenForTokenizationId("CARD_TOKEN") 
 ```
-
 - Next, set up a token payment request.
 - Depending on your needs, call one of these APIs:
 
@@ -311,19 +349,7 @@ api.tokenMitAuthorizationHold(tokenPaymentRequest)
 
 ## References
  **Demo application** | https://github.com/paytrail/paytrail-android-sdk/tree/main/demo-app
-
+ 
  **OpenAPI 3 specification** | https://docs.paytrail.com/paytrail-api.yaml
 
-**Create a normal payment** | https://docs.paytrail.com/#/?id=create
-
-**Payment card tokenization** | https://docs.paytrail.com/#/?id=adding-tokenizing-cards
-
-**Create a token payment** | https://docs.paytrail.com/#/?id=adding-tokenizing-cards
-
-**Pay and add card** | https://docs.paytrail.com/#/?id=pay-and-add-card
-
-**Authentication** | https://docs.paytrail.com/#/?id=authentication
-
-**HAMC signature online calculator** | https://dinochiesa.github.io/hmachash/index.html
-
-**Apple pay** | https://docs.paytrail.com/#/?id=apple-pay
+ **Create a normal payment** | https://docs.paytrail.com/#/?id=create
