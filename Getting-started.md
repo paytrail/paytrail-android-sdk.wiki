@@ -1,6 +1,4 @@
 
-
-# paytrail-android-sdk
 The Paytrail Android SDK provides pre-built solutions that simplify payment integration in your app. Our SDK offers flexibility - use just the payment API definitions with your custom views, or take advantage of our complete SDK experience with our ready-to-use components.
 
 ## Getting started
